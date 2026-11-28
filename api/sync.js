@@ -121,9 +121,14 @@ export async function runSync({ from, to }) {
   for (const r of incomeOnly) {
     await tracker(`/rest/v1/daily_entries?id=eq.${r.id}`, { method: "PATCH", body: { income: r.income, from_cloud: true, synced_at: now }, prefer: "return=minimal" });
   }
-  // Days Cloud no longer has anything for (e.g. a voided sale or deleted expense).
-  const stale = inWindow.filter((r) => r.from_cloud && !r.costs_edited && !days.has(keyOf(r.location, rowIso(r))));
+  // Days Cloud no longer has anything for (e.g. a voided sale, a deleted expense, or a site's sales history
+  // removed). A day whose costs were edited by hand keeps those costs, but its income from Cloud goes to 0.
+  const gone = inWindow.filter((r) => r.from_cloud && !days.has(keyOf(r.location, rowIso(r))));
+  const stale = gone.filter((r) => !r.costs_edited);
   for (const r of stale) await tracker(`/rest/v1/daily_entries?id=eq.${r.id}`, { method: "DELETE", prefer: "return=minimal" });
+  for (const r of gone.filter((r) => r.costs_edited)) {
+    await tracker(`/rest/v1/daily_entries?id=eq.${r.id}`, { method: "PATCH", body: { income: 0, synced_at: now }, prefer: "return=minimal" });
+  }
 
   // 5. Cloud purchases (repairs, equipment, other) mirror into other_expenses.
   const purchaseRows = purchases.map((e) => ({
