@@ -12,6 +12,7 @@ import Reports from "./screens/Reports";
 import Team from "./screens/Team";
 import Automation from "./screens/Automation";
 import Dollars from "./screens/Dollars";
+import Monthly from "./screens/Monthly";
 
 /* ── Theme: light unless this device chose dark ────────────────────────── */
 const THEME_KEY = "hotzonex-theme-v2";
@@ -98,10 +99,13 @@ function Shell({ profile, theme, onToggleTheme }) {
     ["today", "Dashboard", "today"],
     can(profile, "canEdit") && ["record", "Record", "record"],
     ["reports", "Reports", "reports"],
+    can(profile, "canViewAll") && ["monthly", "Monthly budget", "calendar"],
     can(profile, "canViewAll") && ["dollars", "Dollars", "cash"],
   ].filter(Boolean);
+  // The phone tab bar has room for four; the monthly budget sits under More there.
+  const tabs = nav.filter(([id]) => id !== "monthly");
   const signOut = () => supabase.auth.signOut();
-  const showSites = !["team", "more", "automation", "dollars"].includes(view);
+  const showSites = !["team", "more", "automation", "dollars", "monthly"].includes(view);
 
   const extras = (
     <>
@@ -158,22 +162,28 @@ function Shell({ profile, theme, onToggleTheme }) {
             <Record key={loc} profile={profile} loc={loc} onPickSite={setLoc} startDate={recordDate} reloadKey={reloadKey} notify={notify} />
           )}
           {view === "reports" && <Reports loc={loc} reloadKey={reloadKey} />}
+          {view === "monthly" && can(profile, "canViewAll") && <Monthly profile={profile} reloadKey={reloadKey} notify={notify} />}
           {view === "dollars" && can(profile, "canViewAll") && <Dollars profile={profile} reloadKey={reloadKey} notify={notify} />}
           {view === "team" && can(profile, "canManageUsers") && <Team profile={profile} notify={notify} />}
           {view === "automation" && can(profile, "canAdjust") && <Automation profile={profile} notify={notify} onSynced={() => setReloadKey((k) => k + 1)} />}
           {view === "more" && (
             <div>
               <div className="page-head"><div><h1>More</h1><p>Signed in as {profile.name}, {ROLES[profile.role]?.label.toLowerCase()}.</p></div></div>
-              <div className="panel" style={{ display: "grid", gap: 2, padding: "8px 0" }}>{extras}</div>
+              <div className="panel" style={{ display: "grid", gap: 2, padding: "8px 0" }}>
+                {can(profile, "canViewAll") && (
+                  <button type="button" className="rail-link" onClick={() => go("monthly")}><Icon name="calendar" />Monthly budget</button>
+                )}
+                {extras}
+              </div>
             </div>
           )}
         </main>
       </div>
 
       <nav className="tabbar" aria-label="Main">
-        {[...nav, ["more", "More", "more"]].map(([id, label, icon]) => (
+        {[...tabs, ["more", "More", "more"]].map(([id, label, icon]) => (
           <button key={id} type="button" className="tab"
-            aria-current={view === id || (id === "more" && ["team", "automation"].includes(view)) ? "page" : undefined}
+            aria-current={view === id || (id === "more" && ["team", "automation", "monthly"].includes(view)) ? "page" : undefined}
             onClick={() => openView(id)}>
             <Icon name={icon} size={22} />{label}
           </button>

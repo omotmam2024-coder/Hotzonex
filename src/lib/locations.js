@@ -14,7 +14,7 @@ export function setSites(rows, keepId) {
   const list = rows
     .filter((r) => r.active || r.id === keepId)
     .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))
-    .map((r, i) => ({ id: r.id, label: r.name, short: r.name, color: COLORS[i % COLORS.length], expKeys: COST_KEYS }));
+    .map((r, i) => ({ id: r.id, label: r.name, short: r.name, area: r.area ?? null, color: COLORS[i % COLORS.length], expKeys: COST_KEYS }));
   LOCATIONS.splice(0, LOCATIONS.length, ...list);
   for (const k of Object.keys(LOC)) delete LOC[k];
   for (const l of list) LOC[l.id] = l;

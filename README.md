@@ -26,6 +26,20 @@ Reports → Year → All sites shows each site's profit month by month.
 One-time setup: Supabase → SQL Editor → run `supabase/migrations/005_starlink.sql`, then on the Automation
 screen click **Fill in all history again**.
 
+## Monthly budget
+The **Monthly budget** screen (admin, manager, viewer) follows the Hotzonex Expense Tracker workbook:
+- Sites belong to an area: **Gorom** (Home Office, Main Office, Lologo One) or **Jebel Iraq** (HQ, Sub-Office).
+- **Monthly expenses** are charged to Gorom, Jebel Iraq, **Shared** (split between the two areas, 50/50 by default)
+  or **Household** (family costs, taken off after business profit).
+- Food stuff (Gorom share vs Juba home) and the school-fees set-aside (fees a term × terms ÷ 12) are added
+  automatically from the budget settings.
+- **Profit by area** = sales − daily feeding − other daily expenses − monthly expenses, with the profit margin.
+  **Money left at month end** = business profit − household costs. Sales by location shows each site's share.
+
+Daily sales still come from Hotzonex Cloud, and daily feeding per site is set in Automation → Fixed daily costs.
+
+One-time setup: Supabase → SQL Editor → run `supabase/migrations/006_monthly_budget.sql`.
+
 ## Who can do what
 | Role | Sees | Records | Deletes | Team |
 |---|---|---|---|---|

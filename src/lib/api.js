@@ -84,6 +84,33 @@ export async function fetchUsdRate() {
 export async function saveUsdRate(value) {
   return check(await supabase.from("settings").upsert({ key: "usd_rate", value }, { onConflict: "key" }).select());
 }
+// Monthly budget (supabase/migrations/006_monthly_budget.sql)
+export const BUDGET_KEYS = ["food_monthly", "food_gorom_share", "school_fees_term", "school_terms", "shared_gorom_share"];
+export async function fetchBudgetSettings() {
+  const rows = check(await supabase.from("settings").select("key,value").in("key", BUDGET_KEYS));
+  return Object.fromEntries(rows.map((r) => [r.key, Number(r.value) || 0]));
+}
+export async function saveBudgetSettings(values) {
+  const rows = BUDGET_KEYS.filter((k) => k in values).map((key) => ({ key, value: Number(values[key]) || 0 }));
+  return check(await supabase.from("settings").upsert(rows, { onConflict: "key" }).select());
+}
+export async function saveSiteArea(siteId, area) {
+  const rows = check(await supabase.from("sites").update({ area: area || null }).eq("id", siteId).select("id"));
+  if (!rows.length) throw new Error("The area wasn't saved. Only the admin can change it.");
+  return rows;
+}
+// month is 1–12
+export async function fetchMonthlyExpenses(year, month) {
+  return check(await supabase.from("monthly_expenses").select("*").eq("year", year).eq("month", month).order("id"));
+}
+export async function saveMonthlyExpense(fields, id) {
+  const t = supabase.from("monthly_expenses");
+  return check(id ? await t.update(fields).eq("id", id).select() : await t.insert(fields).select());
+}
+export async function deleteMonthlyExpense(id) {
+  const rows = check(await supabase.from("monthly_expenses").delete().eq("id", id).select("id"));
+  if (!rows.length) throw new Error("Nothing was deleted. Only an admin can delete records.");
+}
 export async function fetchSyncStatus() {
   return check(await supabase.from("sync_status").select("*").eq("id", 1))[0] ?? null;
 }
