@@ -1,4 +1,5 @@
-// Copies income and expenses from Hotzonex Cloud into the tracker.
+// Copies income and expenses from Hotzonex Cloud into the tracker, and adds
+// fixed daily costs and each site's monthly Starlink subscription.
 //
 // Called every 15 minutes by the tracker database (pg_cron) with the sync
 // secret, or by an admin/manager from the app ("Sync now"). It is safe to run
@@ -41,6 +42,14 @@ async function tracker(path, { method = "GET", body, prefer, token } = {}) {
 function jubaToday() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Juba", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
+const jubaDate = (ts) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Juba", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ts));
+const nextDay = (iso) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+// A month's amount spread over its days in whole SSP that add up exactly to the amount.
+function dayShare(monthTotal, iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return Math.round((monthTotal * d) / n) - Math.round((monthTotal * (d - 1)) / n);
+}
 const parts = (iso) => { const [y, m, d] = iso.split("-").map(Number); return { year: y, month: MONTHS[m - 1], day: d }; };
 const keyOf = (site, iso) => `${site}|${iso}`;
 const rowIso = (r) => `${r.year}-${String(MONTHS.indexOf(r.month) + 1).padStart(2, "0")}-${String(r.day).padStart(2, "0")}`;
@@ -74,10 +83,18 @@ export async function runSync({ from, to }) {
   if (sites.length) await tracker("/rest/v1/sites?on_conflict=id", { method: "POST", body: sites, prefer: "resolution=merge-duplicates,return=minimal" });
   const siteIds = new Set(sites.map((s) => s.id));
 
-  // 3. Build each site-day: income, Cloud running costs, fixed costs.
-  const fixed = await tracker("/rest/v1/fixed_costs?select=site_id,cost_key,amount");
+  // 3. Build each site-day: income, Cloud running costs, fixed costs, Starlink.
+  const [fixed, monthly, settings] = await Promise.all([
+    tracker("/rest/v1/fixed_costs?select=site_id,cost_key,amount"),
+    // Until supabase/migrations/005_starlink.sql has been run, there's simply no Starlink.
+    tracker("/rest/v1/monthly_costs?select=site_id,cost_key,amount_usd").catch(() => []),
+    tracker("/rest/v1/settings?select=key,value").catch(() => []),
+  ]);
   const fixedBySite = {};
   for (const f of fixed) (fixedBySite[f.site_id] ??= {})[f.cost_key] = Number(f.amount) || 0;
+  const usdRate = Number(settings.find((x) => x.key === "usd_rate")?.value) || 0;
+  const starlinkSSP = {}; // site -> SSP per month
+  for (const m of monthly) if (m.cost_key === "starlink") starlinkSSP[m.site_id] = Math.round((Number(m.amount_usd) || 0) * usdRate);
 
   const days = new Map(); // key -> { site, iso, income, costs }
   const day = (site, iso) => {
@@ -95,7 +112,21 @@ export async function runSync({ from, to }) {
     else purchases.push(e);
   }
   for (const d of days.values()) {
-    if (d.income > 0) for (const [k, v] of Object.entries(fixedBySite[d.site] ?? {})) d.costs[k] += v;
+    if (!(d.income > 0)) continue;
+    for (const [k, v] of Object.entries(fixedBySite[d.site] ?? {})) {
+      if (k === "internet" && starlinkSSP[d.site] > 0) continue; // Starlink replaces the daily internet cost
+      d.costs[k] += v;
+    }
+  }
+  // Starlink is paid whether or not a site sells, so it goes on every day from
+  // the day the site was added to Hotzonex Cloud, split evenly over the month.
+  for (const s of feed.sites) {
+    const monthSSP = starlinkSSP[s.id];
+    if (!monthSSP || s.active === false) continue;
+    const opened = s.created_at ? jubaDate(s.created_at) : from;
+    for (let iso = opened > from ? opened : from; iso <= to; iso = nextDay(iso)) {
+      day(s.id, iso).costs.internet += dayShare(monthSSP, iso);
+    }
   }
 
   // 4. Existing tracker rows in the window (to respect hand-adjusted costs).

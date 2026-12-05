@@ -70,6 +70,20 @@ export async function fetchFixedCosts() {
 export async function saveFixedCosts(rows) {
   return check(await supabase.from("fixed_costs").upsert(rows, { onConflict: "site_id,cost_key" }).select());
 }
+// Monthly Starlink amounts (USD) and the SSP-per-dollar rate
+export async function fetchMonthlyCosts() {
+  return check(await supabase.from("monthly_costs").select("*"));
+}
+export async function saveMonthlyCosts(rows) {
+  return check(await supabase.from("monthly_costs").upsert(rows, { onConflict: "site_id,cost_key" }).select());
+}
+export async function fetchUsdRate() {
+  const rows = check(await supabase.from("settings").select("value").eq("key", "usd_rate"));
+  return Number(rows[0]?.value) || 0;
+}
+export async function saveUsdRate(value) {
+  return check(await supabase.from("settings").upsert({ key: "usd_rate", value }, { onConflict: "key" }).select());
+}
 export async function fetchSyncStatus() {
   return check(await supabase.from("sync_status").select("*").eq("id", 1))[0] ?? null;
 }

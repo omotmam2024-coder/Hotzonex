@@ -16,6 +16,16 @@ npm run lint
 
 All of it lives in `src/lib/ledger.js`.
 
+## Starlink
+Each site's Starlink bill is set in US dollars on the **Automation** screen, with the SSP rate for one dollar.
+The sync turns it into SSP and spreads it over every day of the month (from the day the site was added to
+Hotzonex Cloud), in the **Starlink / internet** running cost, whether or not the site sold anything that day.
+Sites with a Starlink amount don't also get the "Internet" fixed daily cost.
+Reports → Year → All sites shows each site's profit month by month.
+
+One-time setup: Supabase → SQL Editor → run `supabase/migrations/005_starlink.sql`, then on the Automation
+screen click **Fill in all history again**.
+
 ## Who can do what
 | Role | Sees | Records | Deletes | Team |
 |---|---|---|---|---|

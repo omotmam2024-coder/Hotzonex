@@ -6,7 +6,7 @@ export const LOC = {};
 export const ALL_SITES = "ALL";
 
 export const COST_KEYS = ["internet", "power", "feeding", "wages"];
-export const COST_LABELS = { internet: "Internet", power: "Power and fuel", feeding: "Feeding", wages: "Wages" };
+export const COST_LABELS = { internet: "Starlink / internet", power: "Power and fuel", feeding: "Feeding", wages: "Wages" };
 
 const COLORS = ["brand", "cyan", "orange", "grey", "green", "red"];
 

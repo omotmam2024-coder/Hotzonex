@@ -109,6 +109,26 @@ export default function Reports({ loc, reloadKey }) {
             </section>}
           </div>
 
+          {report.bySiteMonth && report.bySiteMonth.rows.length > 0 && (
+            <section className="panel" aria-labelledby="psm-h">
+              <div className="panel-head">
+                <h2 id="psm-h">Profit by site, month by month</h2>
+                <span className="soft">After running costs (Starlink included) and purchases</span>
+              </div>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr>{report.bySiteMonth.head.map((h, i) => <th key={h} className={i ? "r" : ""}>{h}</th>)}</tr></thead>
+                  <tbody>
+                    {report.bySiteMonth.rows.map((r) => (
+                      <tr key={r.key}>{r.cells.map((c, i) => <td key={i} className={i ? `r${c < 0 ? " red" : ""}` : ""}>{i ? fmt(c) : c}</td>)}</tr>
+                    ))}
+                  </tbody>
+                  <tfoot><tr>{report.bySiteMonth.foot.map((c, i) => <td key={i} className={i ? `r${c < 0 ? " red" : ""}` : ""}>{i ? fmt(c) : c}</td>)}</tr></tfoot>
+                </table>
+              </div>
+            </section>
+          )}
+
           <section className="panel" aria-labelledby="tb-h">
             <h2 id="tb-h" style={{ marginBottom: 10 }}>{report.table.title}</h2>
             {report.table.rows.length === 0 ? <div className="empty"><p>Nothing was recorded in this period.</p></div> : (
@@ -168,20 +188,31 @@ function build(data, kind, range, prev, loc) {
   const dayBuckets = kind === "week" || kind === "month";
   // Chart points. Periods with nothing recorded (or still to come) stay empty.
   const chart = sliced.map((b) => {
-    const none = b.future || (dayBuckets ? b.s.days === 0 : b.empty);
+    const none = b.future || (dayBuckets ? !b.s.income : b.empty);
     const label = kind === "week" ? b.label.split(" (")[1]?.replace(")", "") : kind === "year" ? b.key.slice(0, 3) : b.label;
     return { label, income: none ? null : b.s.income, profit: none ? null : b.s.profit, costs: none ? null : b.s.running + b.s.purchases };
   });
-  const missingCount = dayBuckets ? sliced.filter((b) => !b.future && b.s.days === 0).length : 0;
+  const missingCount = dayBuckets ? sliced.filter((b) => !b.future && !b.s.income).length : 0;
 
-  const head5 = ["Taken in", "Running costs", "Purchases", "Profit", "Exchanged to $", "Balance (SSP)"];
-  let table;
+  const head5 = ["Taken in", COST_LABELS.internet, "Other running costs", "Purchases", "Profit", "Exchanged to $", "Balance (SSP)"];
+  const line5 = (st) => [st.income, st.costs.internet, st.running - st.costs.internet, st.purchases, st.profit, st.usdSSP, st.cashLeft];
+  const siteStatement = (l, part) => statement({ daily: part.daily.filter((r) => r.location === l.id), purchases: part.purchases.filter((r) => r.location === l.id), usd: part.usd.filter((r) => r.location === l.id) });
+  let table, bySiteMonth = null;
   if (loc === ALL_SITES) {
     const rows = LOCATIONS.map((l) => {
-      const st = statement({ daily: cur.daily.filter((r) => r.location === l.id), purchases: cur.purchases.filter((r) => r.location === l.id), usd: cur.usd.filter((r) => r.location === l.id) });
-      return { key: l.id, muted: st.days === 0 && !st.purchases, cells: [l.label, st.income, st.running, st.purchases, st.profit, st.usdSSP, st.cashLeft] };
+      const st = siteStatement(l, cur);
+      return { key: l.id, muted: st.days === 0 && !st.purchases, cells: [l.label, ...line5(st)] };
     });
-    table = { title: "By site", head: ["Site", ...head5], rows, foot: ["All sites", s.income, s.running, s.purchases, s.profit, s.usdSSP, s.cashLeft] };
+    table = { title: "By site", head: ["Site", ...head5], rows, foot: ["All sites", ...line5(s)] };
+    // A year for all sites: each site's profit, month by month.
+    if (kind === "year") {
+      const months = sliced.filter((b) => !b.future && !b.empty).map((b) => {
+        const part = { daily: cur.daily.filter(b.test), purchases: cur.purchases.filter(b.test), usd: cur.usd.filter(b.test) };
+        return { key: b.key, cells: [b.label, ...LOCATIONS.map((l) => siteStatement(l, part).profit), statement(part).profit] };
+      });
+      bySiteMonth = { head: ["Month", ...LOCATIONS.map((l) => l.label), "All sites"], rows: months,
+        foot: ["Year so far", ...LOCATIONS.map((l) => siteStatement(l, cur).profit), s.profit] };
+    }
   } else {
     const unitName = dayBuckets ? "Day" : kind === "year" ? "Month" : "Year";
     // Each running cost on its own column, so every day can be checked against Hotzonex Cloud.
@@ -196,5 +227,5 @@ function build(data, kind, range, prev, loc) {
   }
 
   const nothing = cur.daily.length === 0 && cur.purchases.length === 0 && cur.usd.length === 0;
-  return { s, before, vs, partial, chart, nothing, missingCount, table, unit: dayBuckets ? "day" : kind === "year" ? "month" : "year" };
+  return { s, before, vs, partial, chart, nothing, missingCount, table, bySiteMonth, unit: dayBuckets ? "day" : kind === "year" ? "month" : "year" };
 }
