@@ -11,7 +11,6 @@ const PATHS = {
   down: "M12 5v14M19 12l-7 7-7-7",
   record: "M12 5v14M5 12h14",
   reports: "M4 4h16v16H4zM4 9h16M9 9v11",
-  calendar: "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h4M7 17h7",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   team: "M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75",
   left: "M15 18l-6-6 6-6",
